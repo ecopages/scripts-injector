@@ -63,7 +63,7 @@ Define a single global JSON map that associates arbitrary "trigger IDs" with the
 Any standard HTML element can opt into these triggers by referencing the keys from the global map using a `data-eco-trigger` attribute. This keeps your component structure pristine without deeply nesting wrapper elements.
 
 ```html
-<!-- Loads analytics.js on idle as defined in the global map -->
+<!-- Loads tracker.js on idle as defined in the global map -->
 <div class="page-wrapper" data-eco-trigger="analytics-trigger">...</div>
 
 <!-- Loads heavy-ui.js on hover and lazy-image.js when visible -->
@@ -95,8 +95,8 @@ Behind the scenes, `initGlobalInjector` will:
 1. Parse your `<script type="ecopages/global-injector-map">` blocks.
 2. Query the DOM for any `[data-eco-trigger]` elements.
 3. Observe the DOM for any newly added elements via a `MutationObserver`.
-4. Return a handle with `refresh()` and `cleanup()` so your framework controls lifecycle integration.
-5. Bind `on:idle`, `IntersectionObserver` (`on:visible`), and DOM event listeners (`on:interaction`), with the same loading and replay rules as the Web Component.
+4. Bind `on:idle`, `IntersectionObserver` (`on:visible`), and DOM event listeners (`on:interaction`), with the same loading and replay rules as the Web Component.
+5. Return a handle with `refresh()` and `cleanup()` so your framework controls lifecycle integration. After `cleanup()` you can call `initGlobalInjector()` again.
 
 <br />
 
@@ -104,7 +104,7 @@ Behind the scenes, `initGlobalInjector` will:
 
 An `on:interaction` listener runs in the capture phase on the trigger element:
 
-- **Scripts not loaded yet:** the event is stopped and its default action prevented, the rule's scripts are loaded, and the event is replayed on the element the user actually targeted (`composedPath()[0]`, so this works inside shadow DOM). A `click` is replayed with `.click()`, so links and form submission still work. Any other event, including `keydown` and `keyup`, is replayed as a clone with its original properties. The trigger element itself can be the target.
+- **Scripts not loaded yet:** the event is stopped, the rule's scripts are loaded, and the event is replayed on the element the user actually targeted (`composedPath()[0]`, so this works inside shadow DOM). A `click` is replayed with `.click()` and a `submit` with `requestSubmit()`, so their default action is held and then still happens. Any other event keeps its default action at once and is replayed as a clone with its original properties. The trigger element itself can be the target.
 - **Scripts still loading** (started by another element): the event is held until the load finishes, then replayed.
 - **Scripts already loaded**, for example by another element with the same trigger id: the event passes through untouched, so the first Enter or click on a second instance works.
 
@@ -118,7 +118,7 @@ The listeners are removed after the first load, so later events are never interc
 |-----------|-------------|
 | `data-eco-bound` | Present once the element's listeners and observers are in place |
 | `data-eco-bound-trigger` | The trigger id the element is bound to; when `data-eco-trigger` changes, the element is rebound |
-| `data-loaded-scripts` | Comma-separated list of script URLs loaded for this element |
+| `data-loaded-scripts` | Comma-separated list of script URLs loaded for this element, without the ones that failed |
 | `data-loaded` | Present when every script referenced by the element's trigger has loaded (or failed) |
 | `data-load-reason` | What triggered the last load (`idle`, `visible`, `interaction:<event>`) |
 | `data-error` | Comma-separated list of script URLs that failed to load (only if errors occurred) |

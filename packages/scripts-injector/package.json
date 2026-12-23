@@ -3,7 +3,7 @@
 	"main": "dist/scripts-injector.js",
 	"version": "0.1.5",
 	"type": "module",
-	"types": "types.d.ts",
+	"types": "dist/scripts-injector.d.ts",
 	"repository": {
 		"type": "git",
 		"url": "https://github.com/ecopages/scripts-injector"
@@ -13,19 +13,22 @@
 			"import": "./package.json"
 		},
 		".": {
-			"types": "./types.d.ts",
+			"types": "./dist/scripts-injector.d.ts",
 			"import": "./dist/scripts-injector.js",
 			"require": "./dist/scripts-injector.js"
 		},
 		"./global": {
-			"types": "./types.d.ts",
+			"types": "./dist/global-injector.d.ts",
 			"import": "./dist/global-injector.js",
 			"require": "./dist/global-injector.js"
 		},
-		"./types": "./types.d.ts"
+		"./types": {
+			"types": "./dist/types.d.ts"
+		}
 	},
 	"scripts": {
-		"build:lib": "node build.mjs",
+		"build:lib": "node build.mjs && tsc -p tsconfig.build.json",
+		"typecheck": "tsc --noEmit",
 		"prepack": "pnpm run build:lib",
 		"test": "vitest",
 		"test:run": "vitest run"
@@ -38,7 +41,6 @@
 		"vitest": "^4.0.16"
 	},
 	"files": [
-		"dist",
-		"/types.d.ts"
+		"dist"
 	]
 }

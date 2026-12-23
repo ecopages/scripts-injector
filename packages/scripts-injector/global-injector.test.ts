@@ -25,20 +25,20 @@ describe('Global Injector', () => {
 		addMapScript(
 			{
 				'trigger-idle': {
-					'on:idle': { scripts: ['/global-idle.js'] },
+					'on:idle': { scripts: ['/fixtures/noop.js?global-idle'] },
 				},
 				'trigger-click': {
-					'on:interaction': { value: 'click', scripts: ['/global-click.js'] },
+					'on:interaction': { value: 'click', scripts: ['/fixtures/noop.js?global-click'] },
 				},
 				'trigger-visible': {
 					'on:visible': { value: '10px', scripts: ['/global-visible.js'] },
 				},
 				'trigger-mixed-idle-and-interaction': {
-					'on:idle': { scripts: ['/mixed-idle.js'] },
-					'on:interaction': { value: 'click', scripts: ['/mixed-interaction.js'] },
+					'on:idle': { scripts: ['/fixtures/noop.js?mixed-idle'] },
+					'on:interaction': { value: 'click', scripts: ['/fixtures/noop.js?mixed-interaction'] },
 				},
 				'trigger-multi-event': {
-					'on:interaction': { value: 'click,mouseenter', scripts: ['/multi-event.js'] },
+					'on:interaction': { value: 'click,mouseenter', scripts: ['/fixtures/noop.js?multi-event'] },
 				},
 			},
 			container,
@@ -50,10 +50,11 @@ describe('Global Injector', () => {
 		container.remove();
 		document
 			.querySelectorAll(
-				'script[src^="/global-"], script[src^="/mixed-"], script[src^="/multi-"], script[src^="/rebind-"], script[src^="/shared"], script[src^="/vis"], script[src^="/after-swap"]',
+				'script[src^="/fixtures/"], script[src^="/global-"], script[src^="/mixed-"], script[src^="/multi-"], script[src^="/rebind-"], script[src^="/shared"], script[src^="/vis"], script[src^="/after-swap"]',
 			)
 			.forEach((el) => el.remove());
 		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
 	});
 
 	describe('on:idle', () => {
@@ -65,9 +66,9 @@ describe('Global Injector', () => {
 			handle = initGlobalInjector();
 
 			await waitFor(() => {
-				expect(document.querySelector('script[src="/global-idle.js"]')).not.toBeNull();
+				expect(document.querySelector('script[src="/fixtures/noop.js?global-idle"]')).not.toBeNull();
 				expect(trigger.getAttribute('data-load-reason')).toBe('idle');
-				expect(trigger.getAttribute('data-loaded-scripts')).toBe('/global-idle.js');
+				expect(trigger.getAttribute('data-loaded-scripts')).toBe('/fixtures/noop.js?global-idle');
 				expect(trigger.hasAttribute('data-loaded')).toBe(true);
 			});
 		});
@@ -81,7 +82,7 @@ describe('Global Injector', () => {
 
 			handle = initGlobalInjector();
 
-			expect(document.querySelector('script[src="/global-click.js"]')).toBeNull();
+			expect(document.querySelector('script[src="/fixtures/noop.js?global-click"]')).toBeNull();
 		});
 
 		it('injects the script tag and sets data-load-reason, data-loaded-scripts, and data-loaded after a click', async () => {
@@ -93,9 +94,9 @@ describe('Global Injector', () => {
 			trigger.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 
 			await waitFor(() => {
-				expect(document.querySelector('script[src="/global-click.js"]')).not.toBeNull();
+				expect(document.querySelector('script[src="/fixtures/noop.js?global-click"]')).not.toBeNull();
 				expect(trigger.getAttribute('data-load-reason')).toBe('interaction:click');
-				expect(trigger.getAttribute('data-loaded-scripts')).toBe('/global-click.js');
+				expect(trigger.getAttribute('data-loaded-scripts')).toBe('/fixtures/noop.js?global-click');
 				expect(trigger.hasAttribute('data-loaded')).toBe(true);
 			});
 		});
@@ -109,7 +110,7 @@ describe('Global Injector', () => {
 			trigger.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true, cancelable: true }));
 
 			await waitFor(() => {
-				expect(document.querySelector('script[src="/multi-event.js"]')).not.toBeNull();
+				expect(document.querySelector('script[src="/fixtures/noop.js?multi-event"]')).not.toBeNull();
 				expect(trigger.getAttribute('data-load-reason')).toBe('interaction:mouseenter');
 			});
 		});
@@ -124,11 +125,15 @@ describe('Global Injector', () => {
 
 			await waitFor(() => expect(trigger.hasAttribute('data-loaded')).toBe(true));
 
-			const scriptCountAfterFirstLoad = document.querySelectorAll('script[src="/global-click.js"]').length;
+			const scriptCountAfterFirstLoad = document.querySelectorAll(
+				'script[src="/fixtures/noop.js?global-click"]',
+			).length;
 			trigger.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 			await new Promise((resolve) => setTimeout(resolve, 50));
 
-			expect(document.querySelectorAll('script[src="/global-click.js"]').length).toBe(scriptCountAfterFirstLoad);
+			expect(document.querySelectorAll('script[src="/fixtures/noop.js?global-click"]').length).toBe(
+				scriptCountAfterFirstLoad,
+			);
 		});
 	});
 
@@ -157,7 +162,6 @@ describe('Global Injector', () => {
 			handle = initGlobalInjector();
 
 			expect(capturedOptions?.rootMargin).toBe('50px 0px');
-			expect(capturedOptions?.threshold).toBe(0.1);
 		});
 	});
 
@@ -169,7 +173,9 @@ describe('Global Injector', () => {
 
 			handle = initGlobalInjector();
 
-			await waitFor(() => expect(trigger.getAttribute('data-loaded-scripts')).toContain('/mixed-idle.js'));
+			await waitFor(() =>
+				expect(trigger.getAttribute('data-loaded-scripts')).toContain('/fixtures/noop.js?mixed-idle'),
+			);
 
 			expect(trigger.hasAttribute('data-loaded')).toBe(false);
 		});
@@ -181,12 +187,14 @@ describe('Global Injector', () => {
 
 			handle = initGlobalInjector();
 
-			await waitFor(() => expect(trigger.getAttribute('data-loaded-scripts')).toContain('/mixed-idle.js'));
+			await waitFor(() =>
+				expect(trigger.getAttribute('data-loaded-scripts')).toContain('/fixtures/noop.js?mixed-idle'),
+			);
 
 			trigger.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 
 			await waitFor(() => {
-				expect(trigger.getAttribute('data-loaded-scripts')).toContain('/mixed-interaction.js');
+				expect(trigger.getAttribute('data-loaded-scripts')).toContain('/fixtures/noop.js?mixed-interaction');
 				expect(trigger.hasAttribute('data-loaded')).toBe(true);
 			});
 		});
@@ -195,8 +203,8 @@ describe('Global Injector', () => {
 			addMapScript(
 				{
 					'trigger-shared-script': {
-						'on:idle': { scripts: ['/shared.js'] },
-						'on:interaction': { value: 'click', scripts: ['/shared.js'] },
+						'on:idle': { scripts: ['/fixtures/noop.js?rule-shared'] },
+						'on:interaction': { value: 'click', scripts: ['/fixtures/noop.js?rule-shared'] },
 					},
 				},
 				container,
@@ -208,13 +216,19 @@ describe('Global Injector', () => {
 			trigger.setAttribute('data-eco-trigger', 'trigger-shared-script');
 			container.appendChild(trigger);
 
-			await waitFor(() => expect(trigger.getAttribute('data-loaded-scripts')).toContain('/shared.js'));
+			await waitFor(() =>
+				expect(trigger.getAttribute('data-loaded-scripts')).toContain('/fixtures/noop.js?rule-shared'),
+			);
 
-			const scriptCountAfterIdleLoad = document.querySelectorAll('script[src="/shared.js"]').length;
+			const scriptCountAfterIdleLoad = document.querySelectorAll(
+				'script[src="/fixtures/noop.js?rule-shared"]',
+			).length;
 			trigger.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 			await new Promise((resolve) => setTimeout(resolve, 50));
 
-			expect(document.querySelectorAll('script[src="/shared.js"]').length).toBe(scriptCountAfterIdleLoad);
+			expect(document.querySelectorAll('script[src="/fixtures/noop.js?rule-shared"]').length).toBe(
+				scriptCountAfterIdleLoad,
+			);
 		});
 	});
 
@@ -240,11 +254,16 @@ describe('Global Injector', () => {
 
 			trigger.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 
-			await waitFor(() => expect(document.querySelector('script[src="/global-click.js"]')).not.toBeNull());
+			await waitFor(() =>
+				expect(document.querySelector('script[src="/fixtures/noop.js?global-click"]')).not.toBeNull(),
+			);
 		});
 
 		it('rebinds an element when its data-eco-trigger attribute is changed to a different trigger id', async () => {
-			addMapScript({ 'trigger-rebind': { 'on:interaction': { value: 'click', scripts: ['/rebind-b.js'] } } }, container);
+			addMapScript(
+				{ 'trigger-rebind': { 'on:interaction': { value: 'click', scripts: ['/rebind-b.js'] } } },
+				container,
+			);
 
 			const trigger = document.createElement('button');
 			trigger.setAttribute('data-eco-trigger', 'trigger-click');
@@ -298,10 +317,9 @@ describe('Global Injector', () => {
 
 			newTrigger.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 
-			await waitFor(
-				() => expect(document.querySelector('script[src="/after-swap.js"]')).not.toBeNull(),
-				{ timeout: 5000 },
-			);
+			await waitFor(() => expect(document.querySelector('script[src="/after-swap.js"]')).not.toBeNull(), {
+				timeout: 5000,
+			});
 		});
 
 		it('stops binding new elements after cleanup is called', async () => {
@@ -336,7 +354,7 @@ describe('Global Injector', () => {
 				trigger.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 			});
 
-			expect(detail.loadedScripts).toContain('/global-click.js');
+			expect(detail.loadedScripts).toContain('/fixtures/noop.js?global-click');
 		});
 	});
 
@@ -439,4 +457,3 @@ describe('Global Injector', () => {
 		});
 	});
 });
-

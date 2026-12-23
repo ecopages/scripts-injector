@@ -89,34 +89,32 @@ injector.cleanup();
 
 `initGlobalInjector()` returns a handle with:
 
-- `refresh()` — re-parse all global maps and bind any unbound elements with `data-eco-trigger`
-- `cleanup()` — disconnect observers and disable further refresh work for that instance
+- `refresh()` — re-parse all global maps and bind any unbound elements with `data-eco-trigger`. Elements already bound keep their rules
+- `cleanup()` — remove every listener and observer and disable `refresh()`. A later `initGlobalInjector()` binds the elements again
 
-An `on:interaction` event that triggers a load is held and replayed once the scripts have loaded. A click is replayed with `.click()` and any other event as a clone, on the inner element the user targeted, including the trigger element itself. When the scripts are already loaded, for example by another element with the same trigger id, the event passes through untouched.
+`on:interaction` events are held and replayed as described in [Event Replay](#event-replay).
 
 ## Props
 
 The ScriptInjectorProps type defines the properties that can be used to control the behavior of the scripts-injector custom element. Here are the available properties:
 
-`"on:idle"`: This optional boolean property determines whether the script should be loaded once the DOM is ready. For example, `<scripts-injector on:idle></scripts-injector>` will load the script as soon as the DOM is ready.
+`"on:idle"`: Loads the scripts right after the element connects, once the current synchronous work is done. It does not wait for the browser to be idle. For example, `<scripts-injector scripts="/analytics.js" on:idle></scripts-injector>`.
 
-`"on:interaction"`: This optional property allows you to specify a series of events that will trigger the loading of the script. It can be either "touchstart,click" or "mouseenter,focusin". For example, `<scripts-injector on:interaction="mouseenter, focusin"></scripts-injector>` will load the script when the user either mouses over the element or focuses on it.
+`"on:interaction"`: This optional property allows you to specify a series of events that will trigger the loading of the script. It is a comma-separated list of event names, such as "click" or "mouseenter,focusin". For example, `<scripts-injector on:interaction="mouseenter,focusin"></scripts-injector>` will load the script when the user either mouses over the element or focuses on it.
 
-`"on:visible"`: This optional property can be either a string or a boolean. If it's a string, it should specify the root margin for an Intersection Observer that will load the script when the element comes into view. If it's a boolean and it's true, the script will be loaded when the element comes into view with a default root margin. For example, `<scripts-injector on:visible="50px 1px"></scripts-injector>` will load the script when the element comes into view, with a root margin of 50px 1px.
+`"on:visible"`: This optional property can be either a string or a boolean. If it's a string, it should specify the root margin for an Intersection Observer that will load the script when the element comes into view. If it's a boolean and it's true, the script will be loaded when the element comes into view with a default root margin. For example, `<scripts-injector on:visible="50px 1px"></scripts-injector>` will load the script when the element comes into view, with a root margin of 50px 1px. The default is `50px 0px`; an invalid margin is logged and replaced by the default.
 
 `scripts`: This property should be a comma-separated string of scripts to be loaded. For example, `<scripts-injector scripts="script1.js,script2.js"></scripts-injector>` will load script1.js and script2.js.
 
-## Latest Features
+## Behaviour
 
-### Full Event Replay with Property Preservation
+### Event Replay
 
-For all interaction events, the Scripts Injector intercepts the initial event, prevents the default action, loads the required script, and then **replays the event** with all original properties preserved. This ensures that user actions are never lost, even if they happen before the script is fully loaded.
+The first `on:interaction` event is stopped before any handler inside the element sees it. Once the scripts have loaded it is **replayed** on the element the user targeted, so each handler runs once, including the ones the scripts just added.
 
-- **Click events**: Use native `.click()` for best compatibility with links and forms
-- **Mouse events**: Preserve `clientX`, `clientY`, `screenX`, `screenY`, `button`, `buttons`, and modifier keys
-- **Keyboard events**: Preserve `key`, `code`, `location`, `repeat`, and modifier keys
-- **Focus events**: Preserve `relatedTarget`
-- **Touch events**: Preserve `touches`, `targetTouches`, `changedTouches`, and modifier keys
+- **`click`**: the default action is held too, and the replay is a native `.click()`, so links, checkboxes and submit buttons still work. Modifier keys are not carried over.
+- **`submit`**: the default action is held too, and the replay is `form.requestSubmit()` with the original submitter, so the form is submitted unless a handler prevents it.
+- **Any other event**: the default action happens at once (the character is typed, the field gets focus), because a script cannot repeat it. Handlers get a clone with the same interface and properties, such as `key`, `clientX`, `pointerType`, `touches` or a custom event's `detail`. Calling `preventDefault()` on the clone has no effect.
 
 ### Race Condition Prevention
 
@@ -149,7 +147,7 @@ After loading, the element receives a `data-load-reason` attribute indicating wh
 
 ### Error Tracking
 
-If any scripts fail to load, the element receives a `data-error` attribute containing the comma-separated list of failed script URLs. The `DATA_LOADED` event also includes a `failedScripts` array in its detail.
+If any scripts fail to load, the element receives a `data-error` attribute containing the comma-separated list of failed script URLs. The `data-loaded` event on `document` lists them in `failedScripts`, and only the scripts that did load in `loadedScripts`.
 
 ```tsx
 // Listen for load completion with error info
@@ -163,10 +161,10 @@ document.addEventListener('data-loaded', (event) => {
 
 ## Typical usage
 
-This passage provides a standard use case for the custom element. The script is designed to load when the user interacts with it, either through mouse entry or a focus event. If multiple script injectors are present with the same script, only the first one will execute the load. This is because once a script is loaded, all script injectors are notified and subsequently remove the script from their loading responsibilities.
+The scripts load when the user hovers or focuses the element. If several injectors need the same script, it is fetched once.
 
 ```tsx
-<scripts-injector on:interaction="mouseenter,focusin" scripts={['path/to/my/element']}>
+<scripts-injector on:interaction="mouseenter,focusin" scripts="/path/to/my-element.js">
 	<lit-counter class="lit-counter" count={8}></lit-counter>
 </scripts-injector>
 ```
@@ -193,8 +191,9 @@ To avoid deeply nested `<scripts-injector>` instances when different scripts ins
 
 ## Supported Events
 
-The `on:interaction` prop supports a wide range of DOM events, as defined in `InteractionEvent`.
+`on:interaction` accepts any event name, custom events included. These are the ones `InteractionEvent` suggests, plus pointer events:
 
+- **Pointer:** `pointerenter`, `pointerdown` and the other pointer events
 - **Mouse:** `click`, `dblclick`, `mousedown`, `mouseup`, `mouseenter`, `mouseleave`, `mousemove`, `mouseover`, `mouseout`
 - **Touch:** `touchstart`, `touchend`, `touchmove`, `touchcancel`
 - **Focus:** `focus`, `blur`, `focusin`, `focusout`
