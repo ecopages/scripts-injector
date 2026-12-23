@@ -112,7 +112,7 @@ The ScriptInjectorProps type defines the properties that can be used to control 
 
 The first `on:interaction` event is stopped before any handler inside the element sees it. Once the scripts have loaded it is **replayed** on the element the user targeted, so each handler runs once, including the ones the scripts just added.
 
-- **`click`**: the default action is held too, and the replay is a native `.click()`, so links, checkboxes and submit buttons still work. Modifier keys are not carried over.
+- **`click`**: the default action is held too, and the replay performs it, so links, checkboxes and submit buttons still work. Modifier keys are kept.
 - **`submit`**: the default action is held too, and the replay is `form.requestSubmit()` with the original submitter, so the form is submitted unless a handler prevents it.
 - **Any other event**: the default action happens at once (the character is typed, the field gets focus), because a script cannot repeat it. Handlers get a clone with the same interface and properties, such as `key`, `clientX`, `pointerType`, `touches` or a custom event's `detail`. Calling `preventDefault()` on the clone has no effect.
 

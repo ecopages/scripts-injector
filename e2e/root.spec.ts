@@ -109,4 +109,17 @@ test.describe('Home Page Script Injection', () => {
 		await expect(box).toHaveAttribute('data-script-loaded', 'true');
 		await expect(box).toContainText('Loaded early!');
 	});
+
+	test('Scenario 9: the theme toggle switches and remembers the theme', async ({ page }) => {
+		const html = page.locator('html');
+		await page.emulateMedia({ colorScheme: 'light' });
+		await expect(html).toHaveAttribute('data-theme', 'light');
+
+		await page.locator('[data-theme-toggle]').click();
+		await page.locator('[data-theme-toggle]').click();
+		await expect(html).toHaveAttribute('data-theme', 'dark');
+
+		await page.reload();
+		await expect(html).toHaveAttribute('data-theme', 'dark');
+	});
 });

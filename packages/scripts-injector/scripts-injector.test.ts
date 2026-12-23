@@ -564,7 +564,7 @@ describe('ScriptsInjector', () => {
 			expect(replayed.relatedTarget).toBe(related);
 		});
 
-		it('should use native click() for click events on HTMLElements', async () => {
+		it('replays a click on the element the user targeted', async () => {
 			const el = document.createElement('scripts-injector') as ScriptsInjector;
 			el.setAttribute('scripts', '/test-click-native.js');
 			el.setAttribute('on:interaction', 'click');
@@ -579,7 +579,7 @@ describe('ScriptsInjector', () => {
 			target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
 			await waitFor(() => {
-				expect(clickSpy).toHaveBeenCalled();
+				expect(clickSpy).toHaveBeenCalledTimes(1);
 			});
 		});
 	});
