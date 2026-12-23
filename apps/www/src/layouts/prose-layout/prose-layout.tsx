@@ -1,8 +1,9 @@
 import { eco } from '@ecopages/core';
 import { Footer } from '@/components/footer';
-import { BaseLayout } from '@/layouts/base-layout/base-layout';
+import { BaseLayout, type BaseLayoutProps } from '@/layouts/base-layout/base-layout';
+import type { JsxRenderable } from '@ecopages/jsx';
 
-export const ProseLayout = eco.component({
+export const ProseLayout = eco.component<BaseLayoutProps, JsxRenderable>({
 	dependencies: {
 		components: [BaseLayout, Footer],
 	},

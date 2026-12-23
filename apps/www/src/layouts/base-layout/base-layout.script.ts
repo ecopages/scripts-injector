@@ -6,7 +6,7 @@ const THEME_STORAGE_KEY = 'theme';
 
 type ThemePreference = 'system' | 'light' | 'dark';
 
-function isThemePreference(value: string | null): value is ThemePreference {
+function isThemePreference(value: unknown): value is ThemePreference {
 	return value === 'system' || value === 'light' || value === 'dark';
 }
 
@@ -32,7 +32,7 @@ document.addEventListener('rui-change', (event) => {
 	if (!(target instanceof HTMLElement) || !target.matches('[data-theme-toggle]')) return;
 
 	const value = (event as CustomEvent<{ value?: string }>).detail?.value;
-	if (isThemePreference(value ?? null)) applyTheme(value);
+	if (isThemePreference(value)) applyTheme(value);
 });
 
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {

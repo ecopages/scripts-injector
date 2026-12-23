@@ -1,4 +1,5 @@
 import { eco } from '@ecopages/core';
+import type { JsxRenderable } from '@ecopages/jsx';
 
 type FooterLink = { label: string; href?: string; external?: boolean; page?: FooterPage };
 type FooterColumn = { title: string; links: FooterLink[] };
@@ -39,7 +40,7 @@ const FOOTER_COLUMNS: FooterColumn[] = [
 	},
 ];
 
-export const Footer = eco.component<FooterProps>({
+export const Footer = eco.component<FooterProps, JsxRenderable>({
 	dependencies: {
 		stylesheets: ['./footer.css'],
 	},

@@ -1,9 +1,9 @@
 import { eco } from '@ecopages/core';
-import type { Error404TemplateProps } from '@ecopages/core';
+import type { ErrorPageTemplateProps } from '@ecopages/core';
 import { BaseLayout } from '@/layouts/base-layout';
 import type { JsxRenderable } from '@ecopages/jsx';
 
-export default eco.page<Error404TemplateProps, JsxRenderable>({
+export default eco.page<ErrorPageTemplateProps, JsxRenderable>({
 	layout: BaseLayout,
 	render: () => {
 		return (

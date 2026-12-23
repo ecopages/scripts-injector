@@ -89,6 +89,10 @@
 		@apply w-full max-w-xs;
 	}
 
+	.showcase-select rui-select {
+		@apply w-full;
+	}
+
 	.showcase-nested {
 		@apply relative flex min-h-40 w-full items-center justify-center border border-dashed border-border bg-background p-8;
 	}
@@ -118,7 +122,6 @@
 		animation: showcase-margin-bounce 1s infinite;
 		will-change: transform;
 	}
-
 }
 
 @keyframes fade-in {

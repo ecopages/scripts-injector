@@ -5,7 +5,7 @@ const withBaseUrl = (path: string) => `${import.meta.env.ECOPAGES_BASE_URL}/${pa
 export function Seo({ title, description, url, keywords }: PageMetadataProps) {
 	return (
 		<>
-			<title safe>{title}</title>
+			<title>{title}</title>
 			<link
 				rel="icon"
 				type="image/svg+xml"

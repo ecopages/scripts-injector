@@ -190,11 +190,11 @@ export default eco.page({
 				<ShowcaseSection
 					title="Dynamic selection"
 					description="Load dependent logic after a user chooses an option from a Radiant select."
-					trigger={'on:interaction="rui-change"'}
+					trigger={'on:interaction="change"'}
 				>
 					<div class="showcase-select">
 						<scripts-injector
-							{...injectorAttrs('/scripts/demo-select.js', { 'on:interaction': 'rui-change' }, 'w-full')}
+							{...injectorAttrs('/scripts/demo-select.js', { 'on:interaction': 'change' }, 'w-full')}
 						>
 							<RuiSelect
 								id="demo-select"

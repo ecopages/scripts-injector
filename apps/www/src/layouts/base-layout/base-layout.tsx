@@ -1,5 +1,5 @@
 import { eco } from '@ecopages/core';
-import pkg from '@ecopages/scripts-injector/package.json';
+import pkg from '@ecopages/scripts-injector/package.json' with { type: 'json' };
 import { RuiChip } from '@ecopages/radiant-ui/chip';
 import { RuiCycleToggle, RuiCycleToggleItem, ThemePreferenceItemContent } from '@ecopages/radiant-ui/cycle-toggle';
 import { Logo } from '@/components/logo/logo';
