@@ -1,5 +1,35 @@
 # @ecopages/scripts-injector
 
+## 0.1.6
+
+### Patch Changes
+
+- [#7](https://github.com/ecopages/scripts-injector/pull/7) [`63168ce`](https://github.com/ecopages/scripts-injector/commit/63168ce1861796d7663af5b5fe89f5b40008d5cb) Thanks [@andeeplus](https://github.com/andeeplus)! - Global `on:interaction` no longer swallows the first activation of a second trigger that shares an id with an already loaded one. Events pass through untouched when the scripts are loaded, are held while a script is still loading, and are replayed after load (clicks via `.click()`, other events cloned, including keyboard events and targets that are the trigger element itself).
+
+- [#13](https://github.com/ecopages/scripts-injector/pull/13) [`af6c559`](https://github.com/ecopages/scripts-injector/commit/af6c559810cd23dcf3af3cc66f5bd8dec70efb55) Thanks [@andeeplus](https://github.com/andeeplus)! - A held click is replayed as a copy of the original instead of with `.click()`. It keeps its modifier keys, and a click on a label works in Firefox. Held touch events are replayed in Safari, where copying them threw an error.
+
+- [#9](https://github.com/ecopages/scripts-injector/pull/9) [`1f0021c`](https://github.com/ecopages/scripts-injector/commit/1f0021c363853a313718e4f20b9d09dfdebdfe47) Thanks [@andeeplus](https://github.com/andeeplus)! - Remove the TypeScript `^5` peer dependency that 0.1.5 still declared, and publish type declarations that resolve on their own.
+
+    Interaction replay:
+
+    - A held `submit` now submits the form, with its submitter. It was cancelled and never sent.
+    - Only `click` and `submit` have their default action held. Typing, focus and taps are no longer cancelled while scripts load.
+    - `<scripts-injector>` holds events before handlers inside it run, so those handlers run once instead of twice, and it replays events that target the element itself.
+    - Pointer, input, wheel and custom events keep their interface and properties, `detail` included.
+
+    Loading:
+
+    - A script that fails is reported in `data-error` and `failedScripts`, and no longer in `loadedScripts` or `data-loaded-scripts`.
+    - `on:visible` loads as soon as any part of the element is within the margin, so very tall elements load too. An invalid margin or `true` falls back to the default instead of throwing.
+    - An injector ignores the map of an injector nested inside it, and picks up a map added after it connects.
+
+    Global injector:
+
+    - `cleanup()` removes interaction listeners too, and a later `initGlobalInjector()` binds the elements again.
+    - Copies of a bound element are bound, removed elements are released, and binding survives a replaced `<body>`.
+
+    The package can be imported during server rendering.
+
 ## 0.1.5
 
 ### Patch Changes
