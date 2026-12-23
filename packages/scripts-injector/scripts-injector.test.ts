@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { waitFor } from '@testing-library/dom';
 import { ScriptsInjector } from './scripts-injector';
-import { ScriptInjectorEvents } from './utils';
+import { ScriptInjectorEvents } from './script-loader';
 
 describe('ScriptsInjector', () => {
 	let container: HTMLDivElement;
@@ -14,7 +14,7 @@ describe('ScriptsInjector', () => {
 	afterEach(() => {
 		container.remove();
 		document.querySelectorAll('script[src^="/test-"]').forEach((el) => el.remove());
-		document.querySelectorAll('script[src^="/map-"]').forEach((el) => el.remove());
+		document.querySelectorAll('script[src^="/map-"], script[src^="/fixtures/"]').forEach((el) => el.remove());
 		vi.restoreAllMocks();
 	});
 
@@ -147,19 +147,18 @@ describe('ScriptsInjector', () => {
 			});
 		});
 
-		it('should remove event listeners after loading', async () => {
+		it('lets later events through untouched after loading', async () => {
 			const el = document.createElement('scripts-injector') as ScriptsInjector;
-			const removeEventListenerSpy = vi.spyOn(el, 'removeEventListener');
-
 			el.setAttribute('scripts', '/test-interaction-cleanup.js');
 			el.setAttribute('on:interaction', 'click');
 			container.appendChild(el);
 
-			el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+			el.click();
+			await waitFor(() => expect(el.hasAttribute('data-loaded')).toBe(true));
 
-			await waitFor(() => {
-				expect(removeEventListenerSpy).toHaveBeenCalledWith('click', expect.any(Function));
-			});
+			const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+			el.dispatchEvent(event);
+			expect(event.defaultPrevented).toBe(false);
 		});
 
 		it('should handle empty interaction attribute gracefully', () => {
@@ -287,7 +286,7 @@ describe('ScriptsInjector', () => {
 			document.addEventListener(ScriptInjectorEvents.DATA_LOADED, eventHandler);
 
 			const el = document.createElement('scripts-injector') as ScriptsInjector;
-			el.setAttribute('scripts', '/test-event.js');
+			el.setAttribute('scripts', '/fixtures/noop.js?test-event');
 			el.setAttribute('on:idle', '');
 			container.appendChild(el);
 
@@ -296,7 +295,7 @@ describe('ScriptsInjector', () => {
 			});
 
 			const matchingCall = eventHandler.mock.calls.find((call) =>
-				(call[0] as CustomEvent).detail.loadedScripts.includes('/test-event.js'),
+				(call[0] as CustomEvent).detail.loadedScripts.includes('/fixtures/noop.js?test-event'),
 			);
 			expect(matchingCall).toBeDefined();
 

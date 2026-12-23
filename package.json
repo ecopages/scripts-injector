@@ -1,11 +1,8 @@
 {
 	"name": "scripts-injector",
 	"packageManager": "pnpm@11.17.0",
-	"module": "index.ts",
 	"type": "module",
-	"publishConfig": {
-		"access": "public"
-	},
+	"private": true,
 	"scripts": {
 		"clean": "rm -rf .eco node_modules && pnpm install --frozen-lockfile && pnpm run build:all",
 		"lint": "oxlint",
@@ -16,14 +13,12 @@
 		"version": "changeset version",
 		"prerelease": "pnpm run build:all",
 		"release": "changeset publish",
+		"typecheck": "pnpm -r --if-present run typecheck",
 		"test:run": "pnpm -r --if-present run test:run",
 		"test:e2e": "playwright test",
 		"dev:www": "pnpm --filter www dev",
 		"build:www": "pnpm --filter www build",
 		"prepare": "husky"
-	},
-	"peerDependencies": {
-		"typescript": "^5.0.0"
 	},
 	"devDependencies": {
 		"@changesets/changelog-github": "^0.5.0",
@@ -33,9 +28,6 @@
 		"lint-staged": "^15.2.2",
 		"oxlint": "latest",
 		"prettier": "^3.7.4"
-	},
-	"lint-staged": {
-		"*.{js,jsx,ts,tsx,mjs,cjs}": "oxlint --fix"
 	},
 	"workspaces": [
 		"packages/*",

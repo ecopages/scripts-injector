@@ -148,7 +148,7 @@ export default eco.page({
 
 				<ShowcaseSection
 					title="Background"
-					description="Loads non-critical resources such as analytics when the browser is idle, protecting initial-load responsiveness."
+					description="Loads non-critical resources such as analytics right after the element connects, without blocking the initial load."
 					trigger="on:idle"
 				>
 					<scripts-injector {...injectorAttrs('/scripts/demo-idle.js', { 'on:idle': true })}>

@@ -1,11 +1,10 @@
-import type { ScriptsInjector } from './scripts-injector';
-import { type conditions } from './scripts-injector';
-import { ScriptInjectorEvents } from './utils';
+import type { ScriptsInjector } from './scripts-injector.js';
+import type { conditions } from './triggers.js';
 
 export type OnDataLoadedEvent = CustomEvent<{
-	/** Array of script URLs that were successfully loaded or already existed */
+	/** Script URLs that loaded or were already in the page */
 	loadedScripts: string[];
-	/** Array of script URLs that failed to load */
+	/** Script URLs that failed to load */
 	failedScripts: string[];
 }>;
 
@@ -20,12 +19,16 @@ export type InjectorMapConfig = Record<string, TriggerSpecificConfig>;
 
 export type GlobalInjectorMapConfig = Record<string, InjectorMapConfig>;
 
+/** The object returned by `initGlobalInjector()`. */
 export interface GlobalInjectorHandle {
+	/**
+	 * Reads the trigger maps again and binds elements that are not bound yet. Call it after a
+	 * client-side navigation. Elements already bound keep the rules they were bound with.
+	 */
 	refresh: () => void;
+	/** Removes every listener and observer. `refresh()` does nothing afterwards. */
 	cleanup: () => void;
 }
-
-export declare function initGlobalInjector(): GlobalInjectorHandle;
 
 declare global {
 	interface HTMLElementTagNameMap {
@@ -33,11 +36,15 @@ declare global {
 	}
 	namespace JSX {
 		interface IntrinsicElements {
-			'scripts-injector': HtmlTag & ScriptInjectorProps;
+			/** `scripts` is optional here because an injector map can replace it. */
+			'scripts-injector': Partial<ScriptInjectorProps> & Record<string, unknown>;
 		}
 	}
+	interface DocumentEventMap {
+		'data-loaded': OnDataLoadedEvent;
+	}
 	interface HTMLElementEventMap {
-		[ScriptInjectorEvents.DATA_LOADED]: OnDataLoadedEvent;
+		'data-loaded': OnDataLoadedEvent;
 	}
 }
 
@@ -74,21 +81,21 @@ export type InteractionEventsString =
 	| `${InteractionEvent},${InteractionEvent},${InteractionEvent}`
 	| (string & {});
 
-export declare type ScriptInjectorProps = {
+export type ScriptInjectorProps = {
 	/**
-	 * @description Load the script once the dom is ready
-	 * @example <script-injector on:idle></script-injector>
+	 * Load the scripts right after the element connects
+	 * @example <scripts-injector on:idle></scripts-injector>
 	 */
 	'on:idle'?: boolean;
 	/**
-	 * @description Load the script based on a series of events.
+	 * Load the script based on a series of events.
 	 * Accepts a comma-separated list of event names.
-	 * @example <script-injector on:interaction="mouseenter,focusin"></script-injector>
+	 * @example <scripts-injector on:interaction="mouseenter,focusin"></scripts-injector>
 	 */
 	'on:interaction'?: InteractionEventsString;
 	/**
-	 * @description Import a script to be loaded when the observer detects the element is in the viewport
-	 * @example <script-injector on:visible="50px 1px"></script-injector>
+	 * Import a script to be loaded when the observer detects the element is in the viewport
+	 * @example <scripts-injector on:visible="50px 1px"></scripts-injector>
 	 */
 	'on:visible'?: string | boolean;
 	/**

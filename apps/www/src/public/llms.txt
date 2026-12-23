@@ -5,7 +5,7 @@ This file provides model-oriented guidance for generating correct code with this
 ## Package Purpose
 
 `@ecopages/scripts-injector` lazy-loads client scripts based on runtime conditions:
-- idle (`on:idle`)
+- right after the element connects (`on:idle`; it does not wait for browser idle time)
 - interaction (`on:interaction`)
 - visibility (`on:visible`)
 
@@ -105,7 +105,7 @@ injector.cleanup();
 ## Events and Attributes
 
 The package dispatches a `data-loaded` custom event (`ScriptInjectorEvents.DATA_LOADED`) with detail:
-- `loadedScripts: string[]`
+- `loadedScripts: string[]` (without the ones that failed)
 - `failedScripts: string[]`
 
 Elements may receive:

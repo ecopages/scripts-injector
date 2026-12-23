@@ -179,3 +179,5 @@ scripts-injector.js
 
 # Test files
 __screenshots__
+# Vitest failure artifacts
+.vitest-attachments

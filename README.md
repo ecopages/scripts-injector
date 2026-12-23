@@ -26,7 +26,7 @@ npm install @ecopages/scripts-injector
 
 ### 1. Load on Idle
 
-Load non-critical scripts (e.g., analytics) when the browser is idle.
+Load non-critical scripts (e.g., analytics) right after the element connects, without blocking the page.
 
 ```tsx
 <scripts-injector scripts="analytics.js" on:idle>
