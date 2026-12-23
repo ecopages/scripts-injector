@@ -15,7 +15,7 @@
 		"release": "changeset publish",
 		"typecheck": "pnpm -r --if-present run typecheck",
 		"test:run": "pnpm -r --if-present run test:run",
-		"test:e2e": "playwright test",
+		"test:e2e": "pnpm run build:all && playwright test",
 		"dev:www": "pnpm --filter www dev",
 		"build:www": "pnpm --filter www build",
 		"prepare": "husky"

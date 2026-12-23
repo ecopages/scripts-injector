@@ -17,6 +17,7 @@ const EVENT_INTERFACES = [
 	'DragEvent',
 	'MouseEvent',
 	'KeyboardEvent',
+	'TouchEvent',
 	'InputEvent',
 	'FocusEvent',
 	'CustomEvent',
@@ -29,24 +30,9 @@ type EventConstructor = new (type: string, init?: EventInit) => Event;
  *
  * @remarks
  * An event has a property for each member of its own init dictionary, so it can be passed as
- * that dictionary. `TouchEvent` is the exception: its lists have to be arrays.
+ * that dictionary.
  */
 export function cloneEvent(event: Event): Event {
-	if (typeof TouchEvent !== 'undefined' && event instanceof TouchEvent) {
-		return new TouchEvent(event.type, {
-			bubbles: event.bubbles,
-			cancelable: event.cancelable,
-			composed: event.composed,
-			touches: Array.from(event.touches),
-			targetTouches: Array.from(event.targetTouches),
-			changedTouches: Array.from(event.changedTouches),
-			ctrlKey: event.ctrlKey,
-			shiftKey: event.shiftKey,
-			altKey: event.altKey,
-			metaKey: event.metaKey,
-		});
-	}
-
 	for (const name of EVENT_INTERFACES) {
 		const EventInterface = window[name] as EventConstructor | undefined;
 		if (EventInterface && event instanceof EventInterface) return new EventInterface(event.type, event);
@@ -55,21 +41,48 @@ export function cloneEvent(event: Event): Event {
 	return new Event(event.type, event);
 }
 
+/** Elements that handle a click themselves, so a label around them does not pass it to its control. */
+const CLICK_OWNERS = 'a[href], button, input, select, textarea, label';
+
+/**
+ * Dispatches a replayed click, and makes sure a label still activates its control.
+ *
+ * @remarks
+ * Firefox skips that default action for a synthetic click that follows a real mouse press, so the
+ * control is clicked here when the browser has not done it.
+ */
+function dispatchClick(target: EventTarget, click: Event): void {
+	const owner = target instanceof Element ? target.closest(CLICK_OWNERS) : null;
+	const control = owner instanceof HTMLLabelElement ? owner.control : null;
+	if (!control) {
+		target.dispatchEvent(click);
+		return;
+	}
+
+	let activated = false;
+	const onControlClick = (): void => {
+		activated = true;
+	};
+	control.addEventListener('click', onControlClick, true);
+	const allowed = target.dispatchEvent(click);
+	control.removeEventListener('click', onControlClick, true);
+	if (allowed && !activated) control.click();
+}
+
 /**
  * Stops an event and returns a function that replays it.
  *
  * @remarks
- * A click replays with `.click()` and a submit with `requestSubmit()`, so navigation and form
- * submission still happen. Everything else replays as a clone. The target is read now, because
- * `composedPath()` is empty once dispatch ends; it sees through shadow roots, unlike `event.target`.
+ * A clone of a click performs the default action, as a user's click does. It is used rather than
+ * `.click()` because it keeps modifier keys and coordinates. A clone of a submit does nothing, so
+ * that one replays with `requestSubmit()`. The target is read now, because `composedPath()` is empty once dispatch ends; it
+ * sees through shadow roots, unlike `event.target`.
  */
 export function holdEvent(event: Event): () => void {
 	const target = event.composedPath()[0] ?? event.target;
 
 	event.stopImmediatePropagation();
 	if (REPLAYED_DEFAULTS.has(event.type)) event.preventDefault();
-
-	if (event.type === 'click' && target instanceof HTMLElement) return () => target.click();
 
 	if (event.type === 'submit' && target instanceof HTMLFormElement) {
 		const submitter = (event as SubmitEvent).submitter as HTMLButtonElement | HTMLInputElement | null;
@@ -78,5 +91,6 @@ export function holdEvent(event: Event): () => void {
 	}
 
 	const clone = cloneEvent(event);
+	if (event.type === 'click' && target) return () => dispatchClick(target, clone);
 	return () => target?.dispatchEvent(clone);
 }
