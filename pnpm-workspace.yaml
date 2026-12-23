@@ -19,3 +19,7 @@ minimumReleaseAgeExclude:
   - '@ecopages/radiant@0.3.0-rc.0'
   - '@ecopages/signals@0.3.0-rc.0'
   - ecopages@0.2.0-rc.0
+# svgo 4.1.0, the latest, still asks for versions of these with open advisories.
+overrides:
+  svgo>css-select: ^7.0.0
+  svgo>css-what: ^8.1.0
