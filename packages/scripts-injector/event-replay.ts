@@ -75,7 +75,8 @@ function dispatchClick(target: EventTarget, click: Event): void {
  * @remarks
  * A clone of a click performs the default action, as a user's click does. It is used rather than
  * `.click()` because it keeps modifier keys and coordinates. A clone of a submit does nothing, so
- * that one replays with `requestSubmit()`. The target is read now, because `composedPath()` is empty once dispatch ends; it
+ * that one replays with `requestSubmit()`. Nothing is replayed on a target that has left the page: a click on a removed
+ * link would still load its URL. The target is read now, because `composedPath()` is empty once dispatch ends; it
  * sees through shadow roots, unlike `event.target`.
  */
 export function holdEvent(event: Event): () => void {
@@ -87,10 +88,15 @@ export function holdEvent(event: Event): () => void {
 	if (event.type === 'submit' && target instanceof HTMLFormElement) {
 		const submitter = (event as SubmitEvent).submitter as HTMLButtonElement | HTMLInputElement | null;
 		/** `requestSubmit()` throws for a submitter that has left the form since. */
-		return () => target.requestSubmit(submitter?.form === target ? submitter : null);
+		return () => {
+			if (target.isConnected) target.requestSubmit(submitter?.form === target ? submitter : null);
+		};
 	}
 
 	const clone = cloneEvent(event);
-	if (event.type === 'click' && target) return () => dispatchClick(target, clone);
-	return () => target?.dispatchEvent(clone);
+	return () => {
+		if (!target || (target instanceof Node && !target.isConnected)) return;
+		if (event.type === 'click') dispatchClick(target, clone);
+		else target.dispatchEvent(clone);
+	};
 }

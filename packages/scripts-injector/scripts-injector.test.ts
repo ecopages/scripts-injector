@@ -93,7 +93,7 @@ describe('ScriptsInjector', () => {
 	});
 
 	describe('on:idle condition', () => {
-		it('should load scripts immediately when on:idle is set', async () => {
+		it('should load scripts when the browser is idle', async () => {
 			const el = document.createElement('scripts-injector') as ScriptsInjector;
 			el.setAttribute('scripts', '/test-idle.js');
 			el.setAttribute('on:idle', '');

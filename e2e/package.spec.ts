@@ -322,3 +322,95 @@ test.describe('package: page lifecycle', () => {
 		await expect(page.locator('#late')).toHaveAttribute('data-loaded', '');
 	});
 });
+
+test.describe('package: triggers', () => {
+	const COMPONENT = `
+		export const start = () => {
+			window.starts = (window.starts ?? 0) + 1;
+			window.log = [];
+			document.querySelector('#target').addEventListener('click', () => window.log.push('click'));
+		};`;
+	const starts = (page: Page) => page.evaluate(() => (window as unknown as { starts?: number }).starts);
+
+	async function openTrigger(page: Page, server: PackageServer, trigger: string, before = ''): Promise<() => void> {
+		server.script('/component.js', COMPONENT);
+		const release = server.hold('/component.js');
+		const bind = `<script type="module">
+			import { bindTrigger } from '/dist/triggers.js';
+			bindTrigger(document.querySelector('#host'), ${trigger}, async () => (await import('/component.js')).start());
+			document.documentElement.dataset.ready = '';
+		</script>`;
+		await page.goto(
+			server.page('/', `<body>${before}<div id="host"><button id="target">Buy</button></div>${bind}</body>`),
+			{
+				waitUntil: 'domcontentloaded',
+			},
+		);
+		await expect(page.locator('html[data-ready]')).toBeAttached();
+		return release;
+	}
+
+	for (const trigger of [
+		`{ 'on:interaction': 'mouseenter,focusin' }`,
+		`{ 'on:visible': true }`,
+		`{ 'on:idle': true }`,
+	]) {
+		test(`keeps the first click with ${trigger}`, async ({ page, server }) => {
+			const release = await openTrigger(page, server, trigger);
+			await page.locator('#target').click();
+			release();
+
+			await expect.poll(() => log(page)).toEqual(['click']);
+			await page.locator('#target').click();
+			await expect.poll(() => log(page)).toEqual(['click', 'click']);
+			expect(await starts(page)).toBe(1);
+			expect(server.count('/component.js')).toBe(1);
+		});
+	}
+
+	test('follows a link once when a router takes the click before the component is ready', async ({
+		page,
+		server,
+	}) => {
+		const router = `<script>
+			window.visits = [];
+			document.addEventListener('click', (event) => {
+				const link = event.target.closest('a');
+				if (!link || event.defaultPrevented) return;
+				event.preventDefault();
+				window.visits.push(link.getAttribute('href'));
+			}, true);
+		</script>`;
+		const release = await openTrigger(page, server, `{ 'on:interaction': 'mouseenter' }`, router);
+		await page
+			.locator('#target')
+			.evaluate((button) => button.insertAdjacentHTML('afterend', '<a href="/next">Next</a>'));
+		await page.getByRole('link').click();
+		release();
+
+		await expect.poll(() => starts(page)).toBe(1);
+		await page.waitForTimeout(50);
+		expect(await page.evaluate(() => (window as unknown as { visits: string[] }).visits)).toEqual(['/next']);
+	});
+
+	test('sees an element with display: contents come into view', async ({ page, server }) => {
+		const tall = '<style>#host { display: contents }</style><div style="height: 5000px"></div>';
+		(await openTrigger(page, server, `{ 'on:visible': true }`, tall))();
+		await page.waitForTimeout(200);
+		expect(server.count('/component.js')).toBe(0);
+		await page.locator('#target').scrollIntoViewIfNeeded();
+		await expect.poll(() => starts(page)).toBe(1);
+	});
+
+	test('loads nothing until the element is near, and starts when idle without input', async ({ page, server }) => {
+		const tall = '<div style="height: 5000px"></div>';
+		(await openTrigger(page, server, `{ 'on:visible': true }`, tall))();
+		await page.waitForTimeout(200);
+		expect(server.count('/component.js')).toBe(0);
+		await page.locator('#host').scrollIntoViewIfNeeded();
+		await expect.poll(() => starts(page)).toBe(1);
+
+		(await openTrigger(page, server, `{ 'on:idle': true }`))();
+		await expect.poll(() => starts(page)).toBe(1);
+	});
+});

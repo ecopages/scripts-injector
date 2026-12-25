@@ -1,5 +1,5 @@
 import type { ScriptsInjector } from './scripts-injector.js';
-import type { conditions } from './triggers.js';
+import type { conditions } from './rules.js';
 
 export type OnDataLoadedEvent = CustomEvent<{
 	/** Script URLs that loaded or were already in the page */
@@ -83,7 +83,7 @@ export type InteractionEventsString =
 
 export type ScriptInjectorProps = {
 	/**
-	 * Load the scripts right after the element connects
+	 * Load the scripts when the browser is idle, after two seconds at most
 	 * @example <scripts-injector on:idle></scripts-injector>
 	 */
 	'on:idle'?: boolean;

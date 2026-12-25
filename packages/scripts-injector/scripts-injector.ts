@@ -6,7 +6,7 @@ import {
 	loadScripts,
 	ScriptInjectorEvents,
 } from './script-loader.js';
-import { bindRules, conditions, parseRules, type Rule } from './triggers.js';
+import { bindRules, conditions, parseRules, type Rule } from './rules.js';
 import type { OnDataLoadedEvent } from './types.js';
 
 export { conditions };
@@ -44,6 +44,9 @@ export class ScriptsInjector extends BaseElement {
 	/** Scripts of any rule that have not loaded or failed yet. */
 	private pending = new Set<string>();
 
+	/** Scripts a rule has asked for. The first rule to ask records and announces them. */
+	private requested = new Set<string>();
+
 	private unbind: () => void = () => {};
 
 	/** Waits for an injector map that is added after the element connects, as a streaming parser does. */
@@ -68,6 +71,7 @@ export class ScriptsInjector extends BaseElement {
 
 	private start(rules: Rule[]): void {
 		this.pending = new Set(rules.flatMap((rule) => rule.scripts));
+		this.requested.clear();
 		document.addEventListener(ScriptInjectorEvents.DATA_LOADED, this.onDataLoaded);
 		this.unbind = bindRules(this, rules, {
 			load: (scripts, reason) => this.load(scripts, reason),
@@ -123,7 +127,10 @@ export class ScriptsInjector extends BaseElement {
 	}
 
 	private async load(scripts: string[], reason: string): Promise<void> {
+		const isFirst = scripts.some((url) => !this.requested.has(url));
+		for (const url of scripts) this.requested.add(url);
 		const outcome = await loadScripts(scripts.filter((url) => this.pending.has(url)));
+		if (!isFirst) return;
 		this.setAttribute('data-load-reason', reason);
 		this.settle(outcome);
 		announce(outcome);

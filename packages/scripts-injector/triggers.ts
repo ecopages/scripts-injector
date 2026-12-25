@@ -1,115 +1,78 @@
 /**
  * @packageDocumentation
- * Turns loading rules into observers and listeners. Shared by both injectors.
+ * The public `@ecopages/scripts-injector/triggers`: the loading conditions, for code that starts something other than a
+ * script.
  */
 
-import { holdEvent } from './event-replay.js';
-import { isScriptSettled, type LoadOutcome, settledOutcome } from './script-loader.js';
-import type { InjectorMapConfig, TriggerSpecificConfig } from './types.js';
+import { holdEvents, readEventTypes, whenIdle, whenVisible } from './conditions.js';
+import type { InteractionEventsString } from './types.js';
+
+/** One loading condition, as a component declares it. */
+export type LoadTrigger =
+	| { 'on:idle': true; 'on:interaction'?: never; 'on:visible'?: never }
+	| { 'on:interaction': InteractionEventsString; 'on:idle'?: never; 'on:visible'?: never }
+	| { 'on:visible': true | string; 'on:idle'?: never; 'on:interaction'?: never };
+
+/** The events held whatever the trigger is: losing one leaves the visitor with a control that did nothing. */
+const ALWAYS_HELD = ['click', 'submit'];
+
+/** How long events are held for a start that does not settle. A link that does nothing is worse than static HTML. */
+const HOLD_LIMIT_MS = 10_000;
 
 /**
- * The available loading conditions.
+ * Calls `start` once, when `trigger` fires for `element`, and keeps what the visitor does until it is ready.
  *
  * @remarks
- * - `on:visible` - Load when the element enters the viewport
- * - `on:idle` - Load right after the current synchronous work, without waiting for the browser to be idle
- * - `on:interaction` - Load when the user interacts with the element
+ * For code that is more than a script tag, such as a component that has to hydrate: the promise `start` returns says
+ * when the element can take events. The events of `on:interaction` are held until then and replayed in order. So are
+ * `click` and `submit` under every trigger, and either starts it at once: a visitor who clicks does not wait for idle.
+ * An event another handler has already prevented, such as a link click a router took, starts the element and is not
+ * held.
+ *
+ * If `start` rejects, throws or takes longer than ten seconds, the error is logged and the events are replayed, so a
+ * link or a form still works.
+ *
+ * @param start - Gets what fired: `idle`, `visible` or `interaction:<event>`.
+ * @returns A function that removes the trigger. Call it when the element leaves the page. An event already held is
+ * still replayed if its target is in the page by then.
  */
-export const conditions = ['on:visible', 'on:idle', 'on:interaction'] as const;
+export function bindTrigger(
+	element: Element,
+	trigger: LoadTrigger,
+	start: (reason: string) => Promise<void>,
+): () => void {
+	let ready: Promise<void> | undefined;
+	/** `start` runs in a microtask, so `ready` is set when something it does, such as a focus, comes back here. */
+	const begin = (reason: string): Promise<void> => {
+		ready ??= withinLimit(Promise.resolve().then(() => start(reason)))
+			.catch((error: unknown) => console.error('[scripts-injector] A trigger failed to start its element', error))
+			.finally(unbind);
+		return ready;
+	};
 
-export type Rule = TriggerSpecificConfig & { condition: (typeof conditions)[number] };
+	let interactions: string[] = [];
+	let stopWaiting = (): void => {};
+	if (trigger['on:idle'] !== undefined) stopWaiting = whenIdle(() => void begin('idle'));
+	else if (trigger['on:visible'] !== undefined) {
+		stopWaiting = whenVisible(element, trigger['on:visible'], () => void begin('visible'));
+	} else interactions = readEventTypes(trigger['on:interaction']);
 
-/** What an injector does for the element its rules are bound to. */
-export interface RuleHost {
-	/** Loads a rule's scripts and records the outcome. Must not reject. */
-	load(scripts: string[], reason: string): Promise<void>;
-	/** Records scripts that had already settled when the rule fired. */
-	settle(outcome: LoadOutcome): void;
-	/** Whether the host has nothing left to load for this URL. Defaults to {@link isScriptSettled}. */
-	isSettled?(url: string): boolean;
-}
+	const release = holdEvents(element, [...new Set([...interactions, ...ALWAYS_HELD])], (event) =>
+		begin(`interaction:${event.type}`),
+	);
 
-const DEFAULT_ROOT_MARGIN = '50px 0px';
-
-/** Reads the rules of an injector map. Entries with no known condition or no scripts are left out. */
-export function parseRules(map: InjectorMapConfig | null | undefined): Rule[] {
-	return Object.entries(map ?? {}).flatMap(([key, config]) => {
-		const condition = conditions.find((name) => key.startsWith(name));
-		if (!condition || !Array.isArray(config?.scripts)) return [];
-		const scripts = config.scripts.filter(Boolean);
-		return scripts.length > 0 ? [{ condition, value: config.value, scripts }] : [];
-	});
-}
-
-function createObserver(callback: IntersectionObserverCallback, value: Rule['value']): IntersectionObserver {
-	const rootMargin = typeof value === 'string' && value !== 'true' && value.trim() ? value : DEFAULT_ROOT_MARGIN;
-	try {
-		return new IntersectionObserver(callback, { rootMargin });
-	} catch (error) {
-		console.error(`[scripts-injector] Invalid on:visible margin "${rootMargin}", using the default`, error);
-		return new IntersectionObserver(callback, { rootMargin: DEFAULT_ROOT_MARGIN });
+	function unbind(): void {
+		stopWaiting();
+		release();
 	}
-}
-
-function bindVisible(element: Element, rule: Rule, host: RuleHost): () => void {
-	const observer = createObserver((entries) => {
-		if (!entries.some((entry) => entry.isIntersecting)) return;
-		observer.disconnect();
-		void host.load(rule.scripts, 'visible');
-	}, rule.value);
-	observer.observe(element);
-	return () => observer.disconnect();
-}
-
-function bindIdle(rule: Rule, host: RuleHost): () => void {
-	let active = true;
-	queueMicrotask(() => {
-		if (active) void host.load(rule.scripts, 'idle');
-	});
-	return () => {
-		active = false;
-	};
-}
-
-/**
- * Listens in the capture phase, so an event is held before any handler inside the element sees it.
- */
-function bindInteraction(element: Element, rule: Rule, host: RuleHost): () => void {
-	const eventTypes = (typeof rule.value === 'string' ? rule.value : '')
-		.split(',')
-		.map((type) => type.trim())
-		.filter(Boolean);
-	const isSettled = host.isSettled ?? isScriptSettled;
-
-	const listener = async (event: Event): Promise<void> => {
-		if (rule.scripts.every((url) => isSettled(url))) {
-			unbind();
-			host.settle(settledOutcome(rule.scripts));
-			return;
-		}
-
-		const replay = holdEvent(event);
-		await host.load(rule.scripts, `interaction:${event.type}`);
-		/** Unbind first, or the replayed event would be held again. */
-		unbind();
-		replay();
-	};
-	const unbind = (): void => {
-		for (const type of eventTypes) element.removeEventListener(type, listener, true);
-	};
-
-	for (const type of eventTypes) element.addEventListener(type, listener, true);
 	return unbind;
 }
 
-/** Puts the rules in place and returns a function that removes them. An event already held is still replayed. */
-export function bindRules(element: Element, rules: Rule[], host: RuleHost): () => void {
-	const unbinders = rules.map((rule) => {
-		if (rule.condition === 'on:idle') return bindIdle(rule, host);
-		if (rule.condition === 'on:visible') return bindVisible(element, rule, host);
-		return bindInteraction(element, rule, host);
+/** Rejects when `started` has not settled within {@link HOLD_LIMIT_MS}. */
+function withinLimit(started: Promise<void>): Promise<void> {
+	let timer: ReturnType<typeof setTimeout>;
+	const limit = new Promise<never>((_resolve, reject) => {
+		timer = setTimeout(() => reject(new Error(`Not ready after ${HOLD_LIMIT_MS} ms`)), HOLD_LIMIT_MS);
 	});
-	return () => {
-		for (const unbind of unbinders) unbind();
-	};
+	return Promise.race([started, limit]).finally(() => clearTimeout(timer));
 }
