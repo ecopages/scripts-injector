@@ -1,5 +1,5 @@
 import type { ScriptsInjector } from './scripts-injector.js';
-import type { conditions } from './triggers.js';
+import type { conditions } from './rules.js';
 
 export type OnDataLoadedEvent = CustomEvent<{
 	/** Script URLs that loaded or were already in the page */

@@ -5,7 +5,7 @@
  */
 
 import { addToListAttribute, announce, type LoadOutcome, loadScripts } from './script-loader.js';
-import { bindRules, parseRules } from './triggers.js';
+import { bindRules, parseRules } from './rules.js';
 import type { GlobalInjectorHandle, GlobalInjectorMapConfig } from './types.js';
 
 export type * from './types.js';
@@ -66,6 +66,8 @@ export function initGlobalInjector(): GlobalInjectorHandle {
 		if (!triggerId || !triggerMap[triggerId]) return;
 		const rules = parseRules(triggerMap[triggerId]);
 		const pending = new Set(rules.flatMap((rule) => rule.scripts));
+		/** Scripts a rule has asked for. The first rule to ask records and announces them. */
+		const requested = new Set<string>();
 
 		/** Scripts may settle after the element was released or given another trigger: then record nothing. */
 		const settle = ({ loaded, failed }: LoadOutcome): void => {
@@ -76,7 +78,10 @@ export function initGlobalInjector(): GlobalInjectorHandle {
 			if (pending.size === 0) element.setAttribute('data-loaded', '');
 		};
 		const load = async (scripts: string[], reason: string): Promise<void> => {
+			const isFirst = scripts.some((url) => !requested.has(url));
+			for (const url of scripts) requested.add(url);
 			const outcome = await loadScripts(scripts);
+			if (!isFirst) return;
 			if (bindings.get(element) === binding) element.setAttribute('data-load-reason', reason);
 			settle(outcome);
 			announce(outcome);

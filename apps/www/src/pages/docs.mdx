@@ -37,7 +37,7 @@ To use the Scripts Injector, you need to include it in your HTML:
 
 The ScriptInjectorProps type defines the properties that can be used to control the behavior of the scripts-injector custom element. Here are the available properties:
 
-`"on:idle"`: Loads the scripts when the browser is idle (`requestIdleCallback`), after two seconds at most. A browser without `requestIdleCallback`, such as many versions of Safari, loads them after the page's `load` event. For example, `<scripts-injector scripts="/analytics.js" on:idle></scripts-injector>`.
+`"on:idle"`: Loads the scripts when the browser is idle (`requestIdleCallback`), after two seconds at most. A browser without `requestIdleCallback`, such as many versions of Safari, loads them at the page's `load` event or after two seconds, whichever is first. For example, `<scripts-injector scripts="/analytics.js" on:idle></scripts-injector>`.
 
 `"on:interaction"`: This optional property allows you to specify a series of events that will trigger the loading of the script. It is a comma-separated list of event names, such as "click" or "mouseenter,focusin". For example, `<scripts-injector on:interaction="mouseenter,focusin"></scripts-injector>` will load the script when the user either mouses over the element or focuses on it.
 
@@ -54,13 +54,19 @@ The ScriptInjectorProps type defines the properties that can be used to control 
 ```ts
 import { bindTrigger } from '@ecopages/scripts-injector/triggers';
 
-const unbind = bindTrigger(element, { 'on:visible': '200px 0px' }, async () => {
+const unbind = bindTrigger(element, { 'on:visible': '200px 0px' }, async (reason) => {
 	const { hydrate } = await import('./component.js');
 	await hydrate(element);
 });
 ```
 
-`bindTrigger()` takes one trigger: `{ 'on:idle': true }`, `{ 'on:visible': true | '<margin>' }` or `{ 'on:interaction': 'mouseenter,focusin' }`. It calls the function once. The promise the function returns says when the element can take events: until it settles, the events of `on:interaction` are held, and so are `click` and `submit` under every trigger, which also start it at once. They are then replayed as described in [Event Replay](#event-replay). If the promise rejects, the error is logged and the events are still replayed.
+`bindTrigger()` takes one trigger: `{ 'on:idle': true }`, `{ 'on:visible': true | '<margin>' }` or `{ 'on:interaction': 'mouseenter,focusin' }`.
+
+- **It calls the function once**, with the reason: `idle`, `visible` or `interaction:<event>`.
+- **It holds events until the promise of the function settles**: those of `on:interaction`, and `click` and `submit` under every trigger, which also start it at once. They are then replayed as described in [Event Replay](#event-replay).
+- **If the promise rejects or takes longer than ten seconds**, the error is logged and the events are replayed, so a link still works.
+- **Call `unbind()` when the element leaves the page.** An event already held is still replayed if its target is in the page by then.
+- **`on:visible` works for an element with `display: contents`**: it watches what is inside.
 
 <br />
 
@@ -68,7 +74,7 @@ const unbind = bindTrigger(element, { 'on:visible': '200px 0px' }, async () => {
 
 ### Event Replay
 
-The first `on:interaction` event is stopped before any handler inside the element sees it. Once the scripts have loaded it is **replayed** on the element the user targeted, so each handler runs once, including the ones the scripts just added.
+The first `on:interaction` event is stopped before any handler inside the element sees it. Once the scripts have loaded it is **replayed** on the element the user targeted, so each handler runs once, including the ones the scripts just added. An event that another handler has already prevented, such as a link click a client-side router took, loads the scripts and is not held. Nothing is replayed on an element that has left the page.
 
 - **`click`**: the default action is held too, and the replay performs it, so links, checkboxes and submit buttons still work. Modifier keys are kept.
 - **`submit`**: the default action is held too, and the replay is `form.requestSubmit()` with the original submitter, so the form is submitted unless a handler prevents it.

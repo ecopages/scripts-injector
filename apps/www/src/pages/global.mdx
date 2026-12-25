@@ -106,6 +106,7 @@ An `on:interaction` listener runs in the capture phase on the trigger element:
 
 - **Scripts not loaded yet:** the event is stopped, the rule's scripts are loaded, and the event is replayed on the element the user actually targeted (`composedPath()[0]`, so this works inside shadow DOM). The default action of a `click` or a `submit` is held too, and happens on replay. Any other event keeps its default action at once and is replayed as a clone with its original properties. The trigger element itself can be the target.
 - **Scripts still loading** (started by another element): the event is held until the load finishes, then replayed.
+- **Already prevented by another handler**, such as a client-side router that took a link click: the scripts are loaded, and the event is not held or replayed.
 - **Scripts already loaded**, for example by another element with the same trigger id: the event passes through untouched, so the first Enter or click on a second instance works.
 
 The listeners are removed after the first load, so later events are never intercepted.

@@ -72,6 +72,50 @@ describe.each([
 		expect(onClick).toHaveBeenCalledTimes(1);
 	});
 
+	it.each(['while the click still loads the script', 'after it'])(
+		'records the click that loaded a script, not an idle moment %s',
+		async (moment) => {
+			const idle: { run?: () => void } = {};
+			vi.stubGlobal('requestIdleCallback', (run: () => void) => {
+				idle.run = run;
+				return 1;
+			});
+			vi.stubGlobal('cancelIdleCallback', () => {
+				idle.run = undefined;
+			});
+			const onLoaded = vi.fn();
+			document.addEventListener('data-loaded', onLoaded);
+			disposers.push(() => {
+				document.removeEventListener('data-loaded', onLoaded);
+				vi.unstubAllGlobals();
+			});
+			const scripts = [uniqueScript()];
+			const button = document.createElement('button');
+			const host = mount({ 'on:idle': { scripts }, 'on:interaction': { value: 'click', scripts } }, button);
+
+			button.click();
+			if (moment !== 'after it') idle.run?.();
+			await waitFor(() => expect(host.hasAttribute('data-loaded')).toBe(true));
+			idle.run?.();
+			await new Promise((resolve) => setTimeout(resolve, 50));
+
+			expect(host.getAttribute('data-load-reason')).toBe('interaction:click');
+			expect(onLoaded).toHaveBeenCalledTimes(1);
+		},
+	);
+
+	it('does not repeat a click a router has taken', async () => {
+		const navigate = vi.fn((event: Event) => event.preventDefault());
+		document.addEventListener('click', navigate, true);
+		disposers.push(() => document.removeEventListener('click', navigate, true));
+		const button = document.createElement('button');
+		const host = mount({ 'on:interaction': { value: 'click', scripts: [uniqueScript()] } }, button);
+		button.click();
+		await waitFor(() => expect(host.getAttribute('data-load-reason')).toBe('interaction:click'));
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(navigate).toHaveBeenCalledTimes(1);
+	});
+
 	it('replays an event whose target is the host itself', async () => {
 		const host = mount({ 'on:interaction': { value: 'click', scripts: [uniqueScript()] } });
 		const onClick = vi.fn();
