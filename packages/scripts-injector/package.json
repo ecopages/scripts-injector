@@ -1,7 +1,7 @@
 {
 	"name": "@ecopages/scripts-injector",
 	"main": "dist/scripts-injector.js",
-	"version": "0.1.6",
+	"version": "0.2.0",
 	"type": "module",
 	"types": "dist/scripts-injector.d.ts",
 	"repository": {
