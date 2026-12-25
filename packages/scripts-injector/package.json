@@ -22,6 +22,11 @@
 			"import": "./dist/global-injector.js",
 			"require": "./dist/global-injector.js"
 		},
+		"./triggers": {
+			"types": "./dist/triggers.d.ts",
+			"import": "./dist/triggers.js",
+			"require": "./dist/triggers.js"
+		},
 		"./types": {
 			"types": "./dist/types.d.ts"
 		}

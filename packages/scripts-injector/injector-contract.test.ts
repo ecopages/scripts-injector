@@ -224,7 +224,7 @@ describe('<scripts-injector> lifecycle', () => {
 		const src = uniqueScript();
 		const host = mountElement({ 'on:idle': { scripts: [src] } });
 		host.remove();
-		await new Promise((resolve) => setTimeout(resolve, 20));
+		await new Promise((resolve) => requestIdleCallback(() => setTimeout(resolve, 20)));
 
 		expect(document.querySelector(`script[src="${src}"]`)).toBeNull();
 	});

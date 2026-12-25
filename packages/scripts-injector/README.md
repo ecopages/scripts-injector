@@ -94,11 +94,26 @@ injector.cleanup();
 
 `on:interaction` events are held and replayed as described in [Event Replay](#event-replay).
 
+## Triggers Without Scripts
+
+`@ecopages/scripts-injector/triggers` has the same conditions for code that starts something other than a script, such as a component that hydrates:
+
+```ts
+import { bindTrigger } from '@ecopages/scripts-injector/triggers';
+
+const unbind = bindTrigger(element, { 'on:visible': '200px 0px' }, async () => {
+	const { hydrate } = await import('./component.js');
+	await hydrate(element);
+});
+```
+
+`bindTrigger()` takes one trigger: `{ 'on:idle': true }`, `{ 'on:visible': true | '<margin>' }` or `{ 'on:interaction': 'mouseenter,focusin' }`. It calls the function once. The promise the function returns says when the element can take events: until it settles, the events of `on:interaction` are held, and so are `click` and `submit` under every trigger, which also start it at once. They are then replayed as described in [Event Replay](#event-replay). If the promise rejects, the error is logged and the events are still replayed.
+
 ## Props
 
 The ScriptInjectorProps type defines the properties that can be used to control the behavior of the scripts-injector custom element. Here are the available properties:
 
-`"on:idle"`: Loads the scripts right after the element connects, once the current synchronous work is done. It does not wait for the browser to be idle. For example, `<scripts-injector scripts="/analytics.js" on:idle></scripts-injector>`.
+`"on:idle"`: Loads the scripts when the browser is idle (`requestIdleCallback`), after two seconds at most. A browser without `requestIdleCallback`, such as many versions of Safari, loads them after the page's `load` event. For example, `<scripts-injector scripts="/analytics.js" on:idle></scripts-injector>`.
 
 `"on:interaction"`: This optional property allows you to specify a series of events that will trigger the loading of the script. It is a comma-separated list of event names, such as "click" or "mouseenter,focusin". For example, `<scripts-injector on:interaction="mouseenter,focusin"></scripts-injector>` will load the script when the user either mouses over the element or focuses on it.
 

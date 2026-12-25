@@ -83,7 +83,7 @@ export type InteractionEventsString =
 
 export type ScriptInjectorProps = {
 	/**
-	 * Load the scripts right after the element connects
+	 * Load the scripts when the browser is idle, after two seconds at most
 	 * @example <scripts-injector on:idle></scripts-injector>
 	 */
 	'on:idle'?: boolean;

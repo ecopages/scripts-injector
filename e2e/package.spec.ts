@@ -322,3 +322,61 @@ test.describe('package: page lifecycle', () => {
 		await expect(page.locator('#late')).toHaveAttribute('data-loaded', '');
 	});
 });
+
+test.describe('package: triggers', () => {
+	const COMPONENT = `
+		export const start = () => {
+			window.starts = (window.starts ?? 0) + 1;
+			window.log = [];
+			document.querySelector('#target').addEventListener('click', () => window.log.push('click'));
+		};`;
+	const starts = (page: Page) => page.evaluate(() => (window as unknown as { starts?: number }).starts);
+
+	async function openTrigger(page: Page, server: PackageServer, trigger: string, before = ''): Promise<() => void> {
+		server.script('/component.js', COMPONENT);
+		const release = server.hold('/component.js');
+		const bind = `<script type="module">
+			import { bindTrigger } from '/dist/triggers.js';
+			bindTrigger(document.querySelector('#host'), ${trigger}, async () => (await import('/component.js')).start());
+			document.documentElement.dataset.ready = '';
+		</script>`;
+		await page.goto(
+			server.page('/', `<body>${before}<div id="host"><button id="target">Buy</button></div>${bind}</body>`),
+			{
+				waitUntil: 'domcontentloaded',
+			},
+		);
+		await expect(page.locator('html[data-ready]')).toBeAttached();
+		return release;
+	}
+
+	for (const trigger of [
+		`{ 'on:interaction': 'mouseenter,focusin' }`,
+		`{ 'on:visible': true }`,
+		`{ 'on:idle': true }`,
+	]) {
+		test(`keeps the first click with ${trigger}`, async ({ page, server }) => {
+			const release = await openTrigger(page, server, trigger);
+			await page.locator('#target').click();
+			release();
+
+			await expect.poll(() => log(page)).toEqual(['click']);
+			await page.locator('#target').click();
+			await expect.poll(() => log(page)).toEqual(['click', 'click']);
+			expect(await starts(page)).toBe(1);
+			expect(server.count('/component.js')).toBe(1);
+		});
+	}
+
+	test('loads nothing until the element is near, and starts when idle without input', async ({ page, server }) => {
+		const tall = '<div style="height: 5000px"></div>';
+		(await openTrigger(page, server, `{ 'on:visible': true }`, tall))();
+		await page.waitForTimeout(200);
+		expect(server.count('/component.js')).toBe(0);
+		await page.locator('#host').scrollIntoViewIfNeeded();
+		await expect.poll(() => starts(page)).toBe(1);
+
+		(await openTrigger(page, server, `{ 'on:idle': true }`))();
+		await expect.poll(() => starts(page)).toBe(1);
+	});
+});
