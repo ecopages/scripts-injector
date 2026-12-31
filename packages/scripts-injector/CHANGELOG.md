@@ -1,5 +1,11 @@
 # @ecopages/scripts-injector
 
+## 0.2.1
+
+### Patch Changes
+
+- [#16](https://github.com/ecopages/scripts-injector/pull/16) [`ee3fe50`](https://github.com/ecopages/scripts-injector/commit/ee3fe5067438b4fc2efd40eb18ef301c2ab02d6d) Thanks [@andeeplus](https://github.com/andeeplus)! - Interaction rules that share an event now load their scripts in parallel, and the event replays once all of them have loaded. Before, the second rule's scripts were requested only after the first rule's had loaded.
+
 ## 0.2.0
 
 ### Minor Changes
