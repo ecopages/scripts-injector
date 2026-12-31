@@ -196,6 +196,30 @@ describe.each([
 		expect(loadedWhenClicked).toEqual([true]);
 	});
 
+	it('requests the scripts of every rule an event matches at once, and replays it once', async () => {
+		const scripts = [uniqueScript(), uniqueScript()];
+		const tags = () => scripts.map((src) => document.querySelector(`script[src="${src}"]`));
+		const button = document.createElement('button');
+		const loadedWhenClicked: boolean[] = [];
+		button.addEventListener('click', () => {
+			loadedWhenClicked.push(tags().every((tag) => tag?.hasAttribute('data-eco-loaded')));
+		});
+		const host = mount(
+			{
+				'on:interaction:click': { value: 'click', scripts: [scripts[0]] },
+				'on:interaction:click,focusin': { value: 'click,focusin', scripts: [scripts[1]] },
+			},
+			button,
+		);
+
+		button.click();
+
+		expect(tags()).not.toContain(null);
+		await waitFor(() => expect(host.hasAttribute('data-loaded')).toBe(true));
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(loadedWhenClicked).toEqual([true]);
+	});
+
 	it('reports a failed script as failed, not as loaded', async () => {
 		vi.spyOn(console, 'error').mockImplementation(() => {});
 		const loaded = uniqueScript();

@@ -39,15 +39,29 @@ export function parseRules(map: InjectorMapConfig | null | undefined): Rule[] {
 	});
 }
 
-function bindInteraction(element: Element, rule: Rule, host: RuleHost): () => void {
+/**
+ * Returns what an interaction rule's listener waits for.
+ *
+ * @remarks
+ * The listener that holds an event stops it from reaching those of the other rules, so it loads every rule that names
+ * the event, all at once, before the one replay.
+ */
+function prepareInteraction(rules: Rule[], host: RuleHost): (event: Event) => Promise<void> | undefined {
 	const isSettled = host.isSettled ?? isScriptSettled;
-	return holdEvents(element, readEventTypes(rule.value), (event) => {
-		if (!rule.scripts.every((url) => isSettled(url))) {
-			return host.load(rule.scripts, `interaction:${event.type}`);
-		}
-		host.settle(settledOutcome(rule.scripts));
-		return undefined;
-	});
+	const interactions = rules
+		.filter((rule) => rule.condition === 'on:interaction')
+		.map(({ value, scripts }) => ({ types: readEventTypes(value), scripts }));
+
+	return (event) => {
+		const loads = interactions
+			.filter(({ types }) => types.includes(event.type))
+			.flatMap(({ scripts }) => {
+				if (!scripts.every((url) => isSettled(url))) return [host.load(scripts, `interaction:${event.type}`)];
+				host.settle(settledOutcome(scripts));
+				return [];
+			});
+		return loads.length > 1 ? Promise.all(loads).then(() => undefined) : loads[0];
+	};
 }
 
 /**
@@ -57,12 +71,13 @@ function bindInteraction(element: Element, rule: Rule, host: RuleHost): () => vo
  * An event already held is still replayed if its target is in the page by then, and events that follow it wait for it.
  */
 export function bindRules(element: Element, rules: Rule[], host: RuleHost): () => void {
+	const prepare = prepareInteraction(rules, host);
 	const unbinders = rules.map((rule) => {
 		if (rule.condition === 'on:idle') return whenIdle(() => void host.load(rule.scripts, 'idle'));
 		if (rule.condition === 'on:visible') {
 			return whenVisible(element, rule.value, () => void host.load(rule.scripts, 'visible'));
 		}
-		return bindInteraction(element, rule, host);
+		return holdEvents(element, readEventTypes(rule.value), prepare);
 	});
 	return () => {
 		for (const unbind of unbinders) unbind();
